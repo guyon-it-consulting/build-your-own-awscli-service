@@ -1,0 +1,182 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: AWS Community Service (ACS) - API Gateway + Lambda proxy to builder.aws.com
+
+Resources:
+
+  # IAM Role for Lambda
+  LambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  # Lambda Function (inline Python)
+  Function:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: AWSCommunityService
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 30
+      Role: !GetAtt LambdaRole.Arn
+      Code:
+        ZipFile: |
+          import json
+          import urllib.request
+          import base64
+
+          API = "https://api.builder.aws.com"
+          HEADERS = {"builder-session-token": "dummy"}
+          GROUPS = {"HERO": "f6a3ad1ff4", "COMMUNITY_BUILDER": "224e56d8b7"}
+
+          # Global cache: {program: [members]}
+          CACHE = {}
+
+          def api_get(url):
+              req = urllib.request.Request(url, headers=HEADERS)
+              with urllib.request.urlopen(req) as resp:
+                  return json.loads(resp.read())
+
+          def fetch_members(program):
+              if program in CACHE:
+                  return CACHE[program]
+              group_id = GROUPS[program]
+              members = []
+              url = f"{API}/camp/groups/{group_id}/members?pageSize=500"
+              while url:
+                  data = api_get(url)
+                  for p in data.get("userProfiles", []):
+                      for prog in p.get("awsPrograms", []):
+                          if prog.get("memberStatus") == "ACTIVE":
+                              members.append({
+                                  "Alias": p.get("basicInfo", {}).get("alias", ""),
+                                  "Name": p.get("basicInfo", {}).get("name", ""),
+                                  "Program": prog.get("programName", ""),
+                                  "Category": prog.get("category", ""),
+                                  "Country": p.get("location", {}).get("displayLocation", {}).get("countryRegion", ""),
+                              })
+                  token = data.get("nextToken")
+                  url = f"{API}/camp/groups/{group_id}/members?pageSize=500&nextToken={token}" if token else None
+              CACHE[program] = members
+              return members
+
+          def list_programs(body):
+              return {"Programs": [
+                  {"ProgramName": "COMMUNITY_BUILDER", "Categories": ["AI Engineering", "Cloud Operations", "Containers", "Data", "Dev Tools", "Machine Learning", "Networking and Content Delivery", "Security", "Serverless"]},
+                  {"ProgramName": "HERO", "Categories": ["AI Hero", "Community Hero", "Container Hero", "Data Hero", "DevTools Hero", "Security Hero", "Serverless Hero"]},
+              ]}
+
+          def list_community_members(body):
+              program = body["Program"]
+              members = fetch_members(program)
+              category = body.get("Category")
+              country = body.get("Country")
+              if category:
+                  members = [m for m in members if m["Category"] == category]
+              if country:
+                  members = [m for m in members if m["Country"] == country]
+              max_results = min(int(body.get("MaxResults", 20)), 100)
+              token = body.get("NextToken")
+              offset = json.loads(base64.b64decode(token).decode())["o"] if token else 0
+              page = members[offset:offset + max_results]
+              resp = {"CommunityMembers": page}
+              if offset + max_results < len(members):
+                  resp["NextToken"] = base64.b64encode(json.dumps({"o": offset + max_results, "p": program}).encode()).decode()
+              return resp
+
+          def get_community_member(body):
+              url = f"{API}/ums/getProfileByAlias"
+              req_body = json.dumps({"alias": body["Alias"]}).encode()
+              req = urllib.request.Request(url, data=req_body, headers={**HEADERS, "Content-Type": "application/json"})
+              with urllib.request.urlopen(req) as resp:
+                  data = json.loads(resp.read())
+              profile = data.get("profile", {})
+              basic = profile.get("basicInfo", {})
+              socials = profile.get("socials", {})
+              return {"CommunityMember": {
+                  "Alias": basic.get("alias", ""),
+                  "Name": basic.get("name", ""),
+                  "Bio": basic.get("bio", ""),
+                  "AvatarUrl": basic.get("avatar", ""),
+                  "Programs": [{"ProgramName": p.get("programName", ""), "Category": p.get("category", "")} for p in profile.get("awsPrograms", [])],
+                  "Country": profile.get("location", {}).get("displayLocation", {}).get("countryRegion", ""),
+                  "LinkedInUrl": socials.get("linkedIn", ""),
+                  "TwitterUrl": socials.get("twitter", ""),
+                  "BlogUrl": socials.get("blog", ""),
+                  "GitHubUrl": socials.get("github", ""),
+              }}
+
+          OPS = {"ListPrograms": list_programs, "ListCommunityMembers": list_community_members, "GetCommunityMember": get_community_member}
+
+          def handler(event, context):
+              try:
+                  operation = event["pathParameters"]["proxy"]
+                  body = json.loads(event.get("body") or "{}")
+                  return {"statusCode": 200, "headers": {"Content-Type": "application/json"}, "body": json.dumps(OPS[operation](body))}
+              except KeyError as e:
+                  return {"statusCode": 400, "body": json.dumps({"message": f"Unknown operation or missing param: {e}"})}
+              except Exception as e:
+                  return {"statusCode": 500, "body": json.dumps({"message": str(e)})}
+
+  # Permission for API Gateway to invoke Lambda
+  LambdaPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt Function.Arn
+      Principal: apigateway.amazonaws.com
+
+  # REST API
+  RestApi:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name: AWSCommunityService
+
+  # {proxy+} resource
+  ProxyResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref RestApi
+      ParentId: !GetAtt RestApi.RootResourceId
+      PathPart: '{proxy+}'
+
+  # ANY method with IAM auth
+  ProxyMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref RestApi
+      ResourceId: !Ref ProxyResource
+      HttpMethod: ANY
+      AuthorizationType: AWS_IAM
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Function.Arn}/invocations
+
+  # Deployment
+  Deployment:
+    DependsOn: ProxyMethod
+    Type: AWS::ApiGateway::Deployment
+    Properties:
+      RestApiId: !Ref RestApi
+
+  # Stage
+  Stage:
+    Type: AWS::ApiGateway::Stage
+    Properties:
+      RestApiId: !Ref RestApi
+      DeploymentId: !Ref Deployment
+      StageName: Prod
+
+Outputs:
+  ApiId:
+    Value: !Ref RestApi
+  Endpoint:
+    Value: !Sub https://${RestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod

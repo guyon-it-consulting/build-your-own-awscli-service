@@ -1,0 +1,30 @@
+{
+  "version": 3,
+  "partitions": [
+    {
+      "defaults": {
+        "hostname": "{service}.{region}.{dnsSuffix}",
+        "protocols": ["https"],
+        "signatureVersions": ["v4"]
+      },
+      "dnsSuffix": "amazonaws.com",
+      "partition": "aws-community",
+      "partitionName": "AWS Community Service",
+      "regionRegex": "^(us|eu|ap)\\-\\w+\\-\\d+$",
+      "regions": {
+        "eu-west-1": {
+          "description": "EU (Ireland)"
+        }
+      },
+      "services": {
+        "aws-community": {
+          "endpoints": {
+            "eu-west-1": {
+              "hostname": "REPLACE_WITH_ENDPOINT"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

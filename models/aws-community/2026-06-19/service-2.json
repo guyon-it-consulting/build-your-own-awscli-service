@@ -1,0 +1,266 @@
+{
+  "version": "2.0",
+  "metadata": {
+    "apiVersion": "2026-06-19",
+    "protocol": "rest-json",
+    "jsonVersion": "1.1",
+    "serviceFullName": "AWS Community Service",
+    "serviceAbbreviation": "AWSCommunity",
+    "serviceId": "AWSCommunity",
+    "signatureVersion": "v4",
+    "signingName": "execute-api",
+    "uid": "aws-community-2026-06-19",
+    "endpointPrefix": "aws-community"
+  },
+  "operations": {
+    "ListPrograms": {
+      "name": "ListPrograms",
+      "http": {
+        "method": "POST",
+        "requestUri": "/Prod/ListPrograms"
+      },
+      "input": {
+        "shape": "ListProgramsRequest"
+      },
+      "output": {
+        "shape": "ListProgramsResponse"
+      },
+      "documentation": "<p>Lists available AWS community programs and their categories.</p>"
+    },
+    "ListCommunityMembers": {
+      "name": "ListCommunityMembers",
+      "http": {
+        "method": "POST",
+        "requestUri": "/Prod/ListCommunityMembers"
+      },
+      "input": {
+        "shape": "ListCommunityMembersRequest"
+      },
+      "output": {
+        "shape": "ListCommunityMembersResponse"
+      },
+      "documentation": "<p>Lists community members for a given program, with optional filters.</p>"
+    },
+    "GetCommunityMember": {
+      "name": "GetCommunityMember",
+      "http": {
+        "method": "POST",
+        "requestUri": "/Prod/GetCommunityMember"
+      },
+      "input": {
+        "shape": "GetCommunityMemberRequest"
+      },
+      "output": {
+        "shape": "GetCommunityMemberResponse"
+      },
+      "documentation": "<p>Gets the full profile of a community member by alias.</p>"
+    }
+  },
+  "shapes": {
+    "String": {
+      "type": "string"
+    },
+    "Integer": {
+      "type": "integer"
+    },
+    "MaxResults": {
+      "type": "integer",
+      "min": 1,
+      "max": 100
+    },
+    "NextToken": {
+      "type": "string"
+    },
+    "CategoryList": {
+      "type": "list",
+      "member": {
+        "shape": "String"
+      }
+    },
+    "Program": {
+      "type": "structure",
+      "members": {
+        "ProgramName": {
+          "shape": "String",
+          "documentation": "<p>Program identifier (HERO or COMMUNITY_BUILDER).</p>"
+        },
+        "Categories": {
+          "shape": "CategoryList",
+          "documentation": "<p>List of categories within this program.</p>"
+        }
+      }
+    },
+    "ProgramList": {
+      "type": "list",
+      "member": {
+        "shape": "Program"
+      }
+    },
+    "ListProgramsRequest": {
+      "type": "structure",
+      "members": {}
+    },
+    "ListProgramsResponse": {
+      "type": "structure",
+      "members": {
+        "Programs": {
+          "shape": "ProgramList",
+          "documentation": "<p>List of available programs.</p>"
+        }
+      }
+    },
+    "ListCommunityMembersRequest": {
+      "type": "structure",
+      "required": ["Program"],
+      "members": {
+        "Program": {
+          "shape": "String",
+          "documentation": "<p>Program name (HERO or COMMUNITY_BUILDER). Required.</p>"
+        },
+        "Category": {
+          "shape": "String",
+          "documentation": "<p>Filter by category (e.g. 'Serverless Hero', 'Data').</p>"
+        },
+        "Country": {
+          "shape": "String",
+          "documentation": "<p>Filter by country (ISO 2-letter code, e.g. 'US', 'FR').</p>"
+        },
+        "MaxResults": {
+          "shape": "MaxResults",
+          "documentation": "<p>Maximum number of results per page (1-100, default 20).</p>"
+        },
+        "NextToken": {
+          "shape": "NextToken",
+          "documentation": "<p>Token for the next page of results.</p>"
+        }
+      }
+    },
+    "CommunityMemberSummary": {
+      "type": "structure",
+      "members": {
+        "Alias": {
+          "shape": "String",
+          "documentation": "<p>Member alias.</p>"
+        },
+        "Name": {
+          "shape": "String",
+          "documentation": "<p>Member full name.</p>"
+        },
+        "Program": {
+          "shape": "String",
+          "documentation": "<p>Program name.</p>"
+        },
+        "Category": {
+          "shape": "String",
+          "documentation": "<p>Category within the program.</p>"
+        },
+        "Country": {
+          "shape": "String",
+          "documentation": "<p>Country code.</p>"
+        }
+      }
+    },
+    "CommunityMemberSummaryList": {
+      "type": "list",
+      "member": {
+        "shape": "CommunityMemberSummary"
+      }
+    },
+    "ListCommunityMembersResponse": {
+      "type": "structure",
+      "members": {
+        "CommunityMembers": {
+          "shape": "CommunityMemberSummaryList",
+          "documentation": "<p>List of community member summaries.</p>"
+        },
+        "NextToken": {
+          "shape": "NextToken",
+          "documentation": "<p>Token for the next page. Absent when there are no more results.</p>"
+        }
+      }
+    },
+    "GetCommunityMemberRequest": {
+      "type": "structure",
+      "required": ["Alias"],
+      "members": {
+        "Alias": {
+          "shape": "String",
+          "documentation": "<p>The alias of the community member.</p>"
+        }
+      }
+    },
+    "MemberProgram": {
+      "type": "structure",
+      "members": {
+        "ProgramName": {
+          "shape": "String",
+          "documentation": "<p>Program name.</p>"
+        },
+        "Category": {
+          "shape": "String",
+          "documentation": "<p>Category within the program.</p>"
+        }
+      }
+    },
+    "MemberProgramList": {
+      "type": "list",
+      "member": {
+        "shape": "MemberProgram"
+      }
+    },
+    "CommunityMember": {
+      "type": "structure",
+      "members": {
+        "Alias": {
+          "shape": "String",
+          "documentation": "<p>Member alias.</p>"
+        },
+        "Name": {
+          "shape": "String",
+          "documentation": "<p>Full name.</p>"
+        },
+        "Bio": {
+          "shape": "String",
+          "documentation": "<p>Biography.</p>"
+        },
+        "AvatarUrl": {
+          "shape": "String",
+          "documentation": "<p>Avatar image URL.</p>"
+        },
+        "Programs": {
+          "shape": "MemberProgramList",
+          "documentation": "<p>Programs the member belongs to.</p>"
+        },
+        "Country": {
+          "shape": "String",
+          "documentation": "<p>Country code.</p>"
+        },
+        "LinkedInUrl": {
+          "shape": "String",
+          "documentation": "<p>LinkedIn profile URL.</p>"
+        },
+        "TwitterUrl": {
+          "shape": "String",
+          "documentation": "<p>Twitter/X profile URL.</p>"
+        },
+        "BlogUrl": {
+          "shape": "String",
+          "documentation": "<p>Blog URL.</p>"
+        },
+        "GitHubUrl": {
+          "shape": "String",
+          "documentation": "<p>GitHub profile URL.</p>"
+        }
+      }
+    },
+    "GetCommunityMemberResponse": {
+      "type": "structure",
+      "members": {
+        "CommunityMember": {
+          "shape": "CommunityMember",
+          "documentation": "<p>Full community member profile.</p>"
+        }
+      }
+    }
+  }
+}
